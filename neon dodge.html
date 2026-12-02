@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Dodge</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+        body {
+            background-color: #0d0d15;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+        #game-container {
+            position: relative;
+            box-shadow: 0 0 30px rgba(0, 243, 255, 0.2);
+            border: 2px solid #00f3ff;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            background-color: #13131f;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(13, 13, 21, 0.85);
+            text-align: center;
+            transition: opacity 0.2s;
+        }
+        .hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        h1 {
+            font-size: 2.5rem;
+            color: #00f3ff;
+            text-shadow: 0 0 10px #00f3ff;
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+        }
+        p {
+            font-size: 1rem;
+            color: #a0a0b8;
+            margin-bottom: 25px;
+            max-width: 80%;
+        }
+        button {
+            background: transparent;
+            color: #00f3ff;
+            border: 2px solid #00f3ff;
+            padding: 12px 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 5px;
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.3);
+            transition: all 0.2s;
+        }
+        button:hover {
+            background: #00f3ff;
+            color: #0d0d15;
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.8);
+        }
+        #hud {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            right: 15px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.2rem;
+            font-weight: bold;
+            pointer-events: none;
+        }
+        .score-text { color: #00f3ff; }
+        .high-score-text { color: #ff007f; }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="gameCanvas" width="400" height="600"></canvas>
+        
+        <div id="hud">
+            <span class="score-text">SCORE: <span id="score">0</span></span>
+            <span class="high-score-text">BEST: <span id="highScore">0</span></span>
+        </div>
+
+        <div id="ui-layer">
+            <h1 id="title-text">NEON DODGE</h1>
+            <p id="subtitle-text">Use Left/Right Arrows, A/D, or Touch & Drag to survive.</p>
+            <button id="start-btn">PLAY</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const uiLayer = document.getElementById('ui-layer');
+        const startBtn = document.getElementById('start-btn');
+        const titleText = document.getElementById('title-text');
+        const subtitleText = document.getElementById('subtitle-text');
+        const scoreEl = document.getElementById('score');
+        const highScoreEl = document.getElementById('highScore');
+
+        // Responsive Canvas Scaling
+        function resize() {
+            const maxWidth = window.innerWidth - 20;
+            const maxHeight = window.innerHeight - 20;
+            const scale = Math.min(maxWidth / 400, maxHeight / 600, 1);
+            canvas.style.width = `${400 * scale}px`;
+            canvas.style.height = `${600 * scale}px`;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Game State
+        let isPlaying = false;
+        let score = 0;
+        let highScore = localStorage.getItem('neonDodgeHigh') || 0;
+        highScoreEl.textContent = highScore;
+        let animationId;
+        let frames = 0;
+
+        // Player
+        const player = {
+            x: 180,
+            y: 520,
+            width: 40,
+            height: 40,
+            speed: 7,
+            dx: 0,
+            color: '#00f3ff'
+        };
+
+        // Enemies & Particles
+        let enemies = [];
+        let particles = [];
+        let gameSpeed = 4;
+
+        // Controls
+        const keys = { ArrowLeft: false, ArrowRight: false, a: false, d: false };
+
+        window.addEventListener('keydown', (e) => {
+            if (keys.hasOwnProperty(e.key)) keys[e.key] = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (keys.hasOwnProperty(e.key)) keys[e.key] = false;
+        });
+
+        // Touch / Mouse Drag Controls
+        let isDragging = false;
+        function handlePointerMove(clientX) {
+            if (!isPlaying) return;
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const targetX = (clientX - rect.left) * scaleX - player.width / 2;
+            player.x = Math.max(0, Math.min(canvas.width - player.width, targetX));
+        }
+
+        canvas.addEventListener('touchstart', (e) => {
+            isDragging = true;
+            handlePointerMove(e.touches[0].clientX);
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (isDragging) handlePointerMove(e.touches[0].clientX);
+        }, { passive: true });
+
+        canvas.addEventListener('touchend', () => isDragging = false);
+
+        // Game Logic
+        function spawnEnemy() {
+            const size = Math.random() * 30 + 25;
+            const x = Math.random() * (canvas.width - size);
+            enemies.push({
+                x: x,
+                y: -size,
+                width: size,
+                height: size,
+                speed: gameSpeed + Math.random() * 2,
+                color: '#ff007f'
+            });
+        }
+
+        function createExplosion(x, y, color) {
+            for (let i = 0; i < 25; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: (Math.random() - 0.5) * 10,
+                    size: Math.random() * 4 + 2,
+                    alpha: 1,
+                    color: color
+                });
+            }
+        }
+
+        function update() {
+            frames++;
+
+            // Player Movement (Keyboard)
+            if (keys.ArrowLeft || keys.a) player.x -= player.speed;
+            if (keys.ArrowRight || keys.d) player.x += player.speed;
+            player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
+
+            // Difficulty Scaling
+            if (frames % 300 === 0) gameSpeed += 0.5;
+            const spawnRate = Math.max(15, 45 - Math.floor(score / 10));
+            if (frames % spawnRate === 0) spawnEnemy();
+
+            // Update Enemies
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                let e = enemies[i];
+                e.y += e.speed;
+
+                // Collision Detection
+                if (
+                    player.x < e.x + e.width &&
+                    player.x + player.width > e.x &&
+                    player.y < e.y + e.height &&
+                    player.y + player.height > e.y
+                ) {
+                    gameOver();
+                    return;
+                }
+
+                // Remove off-screen enemies & add score
+                if (e.y > canvas.height) {
+                    enemies.splice(i, 1);
+                    score++;
+                    scoreEl.textContent = score;
+                }
+            }
+
+            // Update Particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= 0.03;
+                if (p.alpha <= 0) particles.splice(i, 1);
+            }
+        }
+
+        function draw() {
+            // Trail effect
+            ctx.fillStyle = 'rgba(19, 19, 31, 0.35)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Player
+            if (isPlaying) {
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = player.color;
+                ctx.fillStyle = player.color;
+                ctx.fillRect(player.x, player.y, player.width, player.height);
+            }
+
+            // Draw Enemies
+            enemies.forEach(e => {
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = e.color;
+                ctx.fillStyle = e.color;
+                ctx.fillRect(e.x, e.y, e.width, e.height);
+            });
+
+            // Draw Particles
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = p.color;
+                ctx.fillStyle = p.color;
+                ctx.fillRect(p.x, p.y, p.size, p.size);
+                ctx.restore();
+            });
+
+            ctx.shadowBlur = 0;
+        }
+
+        function gameLoop() {
+            if (!isPlaying && particles.length === 0) return;
+            if (isPlaying) update();
+            else {
+                // Keep updating particles on game over screen
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    particles[i].x += particles[i].vx;
+                    particles[i].y += particles[i].vy;
+                    particles[i].alpha -= 0.03;
+                    if (particles[i].alpha <= 0) particles.splice(i, 1);
+                }
+            }
+            draw();
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        function startGame() {
+            isPlaying = true;
+            score = 0;
+            frames = 0;
+            gameSpeed = 4;
+            enemies = [];
+            particles = [];
+            player.x = 180;
+            scoreEl.textContent = score;
+            uiLayer.classList.add('hidden');
+            cancelAnimationFrame(animationId);
+            gameLoop();
+        }
+
+        function gameOver() {
+            isPlaying = false;
+            createExplosion(player.x + player.width / 2, player.y + player.height / 2, player.color);
+            
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('neonDodgeHigh', highScore);
+                highScoreEl.textContent = highScore;
+            }
+
+            titleText.textContent = 'GAME OVER';
+            subtitleText.textContent = `Final Score: ${score}`;
+            startBtn.textContent = 'PLAY AGAIN';
+            uiLayer.classList.remove('hidden');
+        }
+
+        startBtn.addEventListener('click', startGame);
+    </script>
+</body>
+</html>

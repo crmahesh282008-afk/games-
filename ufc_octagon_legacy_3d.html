@@ -1,0 +1,1817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>UFC: Octagon Legacy 3D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,700;1,700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #09090b;
+            color: #fafafa;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .font-sport {
+            font-family: 'Chakra Petch', sans-serif;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .glass-panel {
+            background: rgba(15, 17, 23, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .ufc-red {
+            background: linear-gradient(135deg, #d20a0a 0%, #8a0404 100%);
+        }
+        .ufc-gold {
+            background: linear-gradient(135deg, #eab308 0%, #a16207 100%);
+        }
+        .stat-bar-bg {
+            background: rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+            border-radius: 999px;
+        }
+        /* Custom scrollbar for move list */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(210, 10, 10, 0.6);
+            border-radius: 3px;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 15px rgba(234, 179, 8, 0.4); }
+            50% { box-shadow: 0 0 28px rgba(234, 179, 8, 0.9); }
+        }
+        .special-ready {
+            animation: pulseGlow 1.5s infinite;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen overflow-hidden">
+
+    <!-- 3D Viewport -->
+    <div id="canvas-container"></div>
+
+    <!-- Top Global Bar (Audio & Navigation) -->
+    <div class="fixed top-3 right-3 z-50 flex items-center gap-2">
+        <button id="voice-toggle-btn" class="glass-panel px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2 hover:bg-white/10 transition active:scale-95 cursor-pointer" title="Toggle Voice Commentary & SFX">
+            <span id="voice-icon">🔊</span>
+            <span id="voice-label" class="hidden sm:inline">VOICE ON</span>
+        </button>
+        <button id="home-btn" class="hidden glass-panel px-3 py-2 rounded-lg text-xs font-bold hover:bg-red-600/40 border-red-500/40 transition active:scale-95 cursor-pointer">
+            MENU
+        </button>
+    </div>
+
+    <!-- Live Broadcast Subtitle / Commentary Caption Bar -->
+    <div id="caption-box" class="fixed bottom-24 sm:bottom-28 left-1/2 -translate-x-1/2 z-40 pointer-events-none w-11/12 max-w-2xl transition-opacity duration-300 opacity-0">
+        <div class="glass-panel border-l-4 border-red-600 px-4 py-2.5 rounded-r-xl shadow-2xl text-center">
+            <div id="caption-speaker" class="text-[10px] sm:text-xs font-sport uppercase tracking-widest text-red-400 font-bold mb-0.5">JON ANIK • COMMENTARY</div>
+            <div id="caption-text" class="text-sm sm:text-base font-semibold text-white leading-snug">"It is all over! What a knockout!"</div>
+        </div>
+    </div>
+
+    <!-- SCREEN 1: MAIN MENU / FIGHTER SELECTION & GYM HUB -->
+    <div id="menu-screen" class="fixed inset-0 z-30 flex flex-col justify-between p-3 sm:p-6 bg-gradient-to-t from-black/95 via-black/75 to-black/50 overflow-y-auto">
+        <!-- Header -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 max-w-7xl w-full mx-auto pt-1">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 text-xs font-sport font-bold bg-red-600 text-white rounded tracking-widest">3D OCTAGON</span>
+                    <span class="text-xs text-zinc-400 font-semibold tracking-wider uppercase">Career & Career Progression</span>
+                </div>
+                <h1 class="text-3xl sm:text-5xl font-sport font-bold italic tracking-tight text-white drop-shadow-lg">
+                    OCTAGON <span class="text-red-600">LEGACY</span>
+                </h1>
+            </div>
+            <div class="glass-panel px-4 py-2 rounded-xl flex items-center gap-4 self-start sm:self-auto">
+                <div>
+                    <div class="text-[10px] text-zinc-400 uppercase font-bold">Fighter Level</div>
+                    <div class="text-xl font-sport font-bold text-yellow-400" id="hub-level">LVL 1</div>
+                </div>
+                <div class="h-8 w-px bg-white/10"></div>
+                <div class="w-28 sm:w-36">
+                    <div class="flex justify-between text-[10px] font-bold mb-1">
+                        <span class="text-zinc-300">XP PROGRESS</span>
+                        <span id="hub-xp-text" class="text-yellow-400">0 / 100</span>
+                    </div>
+                    <div class="stat-bar-bg h-2 w-full">
+                        <div id="hub-xp-bar" class="ufc-gold h-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Middle Roster & Fighter Details Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 max-w-7xl w-full mx-auto my-auto py-3">
+            <!-- Left: Fighter Roster Cards -->
+            <div class="lg:col-span-5 flex flex-col gap-2">
+                <h2 class="text-xs font-sport uppercase tracking-widest text-zinc-400 font-bold">Select UFC Fighter</h2>
+                <div id="roster-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 max-h-[34vh] lg:max-h-[54vh] overflow-y-auto pr-1">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+
+            <!-- Right: Selected Fighter Stats, Unlocked Moves & Actions -->
+            <div class="lg:col-span-7 glass-panel rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-4">
+                <div>
+                    <div class="flex flex-wrap items-start justify-between gap-2 border-b border-white/10 pb-3">
+                        <div>
+                            <div id="sel-nickname" class="text-xs font-sport uppercase tracking-widest text-red-500 font-bold">"EL MATADOR"</div>
+                            <h2 id="sel-name" class="text-2xl sm:text-4xl font-sport font-bold uppercase text-white">ILIA TOPURIA</h2>
+                            <div class="flex items-center gap-2 mt-1">
+                                <span id="sel-style" class="text-xs bg-white/10 px-2.5 py-0.5 rounded-full font-semibold text-zinc-200">Boxer / Brawler</span>
+                                <span id="sel-record" class="text-xs text-zinc-400 font-mono">Record: 16-0-0</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[10px] uppercase tracking-wider text-zinc-400 block">Signature Finisher</span>
+                            <span id="sel-sig-name" class="text-xs sm:text-sm font-sport font-bold text-yellow-400">Left Hook-Right Cross</span>
+                        </div>
+                    </div>
+
+                    <!-- Stats Bars -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
+                        <div class="bg-black/40 p-2.5 rounded-xl border border-white/5">
+                            <div class="flex justify-between text-xs font-bold mb-1">
+                                <span class="text-zinc-400">STRIKING</span>
+                                <span id="stat-striking" class="text-white">88</span>
+                            </div>
+                            <div class="stat-bar-bg h-1.5"><div id="bar-striking" class="bg-red-500 h-full" style="width:88%"></div></div>
+                        </div>
+                        <div class="bg-black/40 p-2.5 rounded-xl border border-white/5">
+                            <div class="flex justify-between text-xs font-bold mb-1">
+                                <span class="text-zinc-400">GRAPPLING</span>
+                                <span id="stat-grappling" class="text-white">76</span>
+                            </div>
+                            <div class="stat-bar-bg h-1.5"><div id="bar-grappling" class="bg-blue-500 h-full" style="width:76%"></div></div>
+                        </div>
+                        <div class="bg-black/40 p-2.5 rounded-xl border border-white/5">
+                            <div class="flex justify-between text-xs font-bold mb-1">
+                                <span class="text-zinc-400">SPEED</span>
+                                <span id="stat-speed" class="text-white">86</span>
+                            </div>
+                            <div class="stat-bar-bg h-1.5"><div id="bar-speed" class="bg-emerald-500 h-full" style="width:86%"></div></div>
+                        </div>
+                        <div class="bg-black/40 p-2.5 rounded-xl border border-white/5">
+                            <div class="flex justify-between text-xs font-bold mb-1">
+                                <span class="text-zinc-400">STAMINA</span>
+                                <span id="stat-stamina" class="text-white">85</span>
+                            </div>
+                            <div class="stat-bar-bg h-1.5"><div id="bar-stamina" class="bg-yellow-500 h-full" style="width:85%"></div></div>
+                        </div>
+                    </div>
+
+                    <!-- Move Arsenal (Level Unlocks) -->
+                    <div class="mt-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-sport uppercase tracking-wider text-zinc-400 font-bold">Move Arsenal (Unlock by Leveling Up or Training)</span>
+                        </div>
+                        <div id="moves-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <!-- Populated via JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons: Training Camp vs Enter Octagon -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                    <button id="open-gym-btn" class="glass-panel hover:bg-white/10 border border-yellow-500/40 text-yellow-400 font-sport font-bold py-3.5 px-4 rounded-xl text-base sm:text-lg tracking-wider flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
+                        <span>🥊</span> TRAINING CAMP (LVL UP)
+                    </button>
+                    <button id="start-fight-btn" class="ufc-red hover:brightness-110 text-white font-sport font-bold py-3.5 px-4 rounded-xl text-base sm:text-lg tracking-wider shadow-lg shadow-red-900/40 flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
+                        <span>🔥</span> ENTER OCTAGON FIGHT
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer Tip -->
+        <div class="text-center text-[11px] text-zinc-500 max-w-2xl mx-auto">
+            Controls: <span class="text-zinc-300 font-semibold">WASD / Arrows</span> Move &bull; <span class="text-zinc-300 font-semibold">J / 1</span> Jab-Cross &bull; <span class="text-zinc-300 font-semibold">K / 2</span> Heavy Kick &bull; <span class="text-zinc-300 font-semibold">U / 3</span> Takedown &bull; <span class="text-zinc-300 font-semibold">L / 4</span> Signature &bull; <span class="text-zinc-300 font-semibold">Space</span> Block
+        </div>
+    </div>
+
+    <!-- SCREEN 2: TRAINING CAMP / PRACTICE MODE -->
+    <div id="gym-screen" class="hidden fixed inset-0 z-30 flex flex-col justify-between p-4 sm:p-8 bg-black/80 backdrop-blur-md">
+        <div class="max-w-4xl w-full mx-auto flex items-center justify-between">
+            <div>
+                <span class="text-xs font-sport uppercase tracking-widest text-yellow-400 font-bold">UFC Performance Institute</span>
+                <h2 class="text-2xl sm:text-4xl font-sport font-bold text-white">TRAINING CAMP & SPARRING</h2>
+            </div>
+            <button id="close-gym-btn" class="glass-panel px-4 py-2 rounded-xl text-sm font-bold hover:bg-white/10 transition cursor-pointer">
+                ← BACK TO HUB
+            </button>
+        </div>
+
+        <div class="max-w-4xl w-full mx-auto my-auto glass-panel rounded-2xl p-5 sm:p-8">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-white/10 pb-4 mb-6">
+                <div>
+                    <h3 id="gym-fighter-title" class="text-xl font-sport font-bold text-white">ILIA TOPURIA — LEVEL 1</h3>
+                    <p class="text-xs text-zinc-400 mt-0.5">Complete drills to permanently boost stats, earn XP, and unlock signature UFC moves.</p>
+                </div>
+                <div class="w-full sm:w-48">
+                    <div class="flex justify-between text-xs font-bold mb-1">
+                        <span class="text-zinc-300">NEXT LEVEL</span>
+                        <span id="gym-xp-text" class="text-yellow-400">0 / 100 XP</span>
+                    </div>
+                    <div class="stat-bar-bg h-2.5">
+                        <div id="gym-xp-bar" class="ufc-gold h-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive Timing Drill Mini-Game -->
+            <div class="bg-black/50 border border-white/10 rounded-xl p-4 sm:p-6 mb-6 text-center">
+                <div class="text-xs font-sport uppercase tracking-widest text-red-400 font-bold mb-1" id="drill-title">SELECT A DRILL BELOW TO TRAIN</div>
+                <p id="drill-instruction" class="text-sm text-zinc-300 mb-4">Hit the target zone when the power bar enters the green sweet spot!</p>
+
+                <div class="relative w-full max-w-md mx-auto h-8 bg-zinc-900 rounded-full border border-white/15 overflow-hidden mb-4">
+                    <!-- Sweet Spot -->
+                    <div id="drill-sweetspot" class="absolute top-0 bottom-0 bg-emerald-500/40 border-x-2 border-emerald-400" style="left: 65%; width: 20%;"></div>
+                    <!-- Moving Cursor -->
+                    <div id="drill-cursor" class="absolute top-0 bottom-0 w-2 bg-yellow-400 shadow-[0_0_10px_#facc15]" style="left: 0%;"></div>
+                </div>
+
+                <button id="drill-strike-btn" disabled class="ufc-gold disabled:opacity-40 text-black font-sport font-bold px-8 py-3 rounded-xl text-base tracking-wider shadow-lg transition active:scale-95 cursor-pointer">
+                    STRIKE PAD! (SPACE / CLICK)
+                </button>
+                <div id="drill-feedback" class="h-6 mt-2 text-sm font-bold text-emerald-400"></div>
+            </div>
+
+            <!-- 3 Training Drill Options -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <button data-drill="striking" class="drill-select-btn glass-panel hover:border-red-500 p-4 rounded-xl text-left transition cursor-pointer">
+                    <div class="text-2xl mb-1">🥊</div>
+                    <div class="font-sport font-bold text-white text-base">HEAVY BAG POWER</div>
+                    <div class="text-xs text-zinc-400 mt-1">+2 Striking &bull; +35 XP</div>
+                </button>
+                <button data-drill="grappling" class="drill-select-btn glass-panel hover:border-blue-500 p-4 rounded-xl text-left transition cursor-pointer">
+                    <div class="text-2xl mb-1">🤼</div>
+                    <div class="font-sport font-bold text-white text-base">DAGESTANI WRESTLING</div>
+                    <div class="text-xs text-zinc-400 mt-1">+2 Grappling &bull; +35 XP</div>
+                </button>
+                <button data-drill="cardio" class="drill-select-btn glass-panel hover:border-emerald-500 p-4 rounded-xl text-left transition cursor-pointer">
+                    <div class="text-2xl mb-1">⚡</div>
+                    <div class="font-sport font-bold text-white text-base">OCTAGON FOOTWORK</div>
+                    <div class="text-xs text-zinc-400 mt-1">+2 Speed & Stamina &bull; +35 XP</div>
+                </button>
+            </div>
+        </div>
+        <div></div>
+    </div>
+
+    <!-- SCREEN 3: PRE-FIGHT FACE-OFF & TRASH TALK OVERLAY -->
+    <div id="faceoff-screen" class="hidden fixed inset-0 z-30 flex flex-col items-center justify-between p-6 bg-gradient-to-b from-black/80 via-transparent to-black/90 pointer-events-auto">
+        <div class="text-center mt-8">
+            <span class="px-3 py-1 bg-red-600 text-white font-sport font-bold text-xs tracking-widest rounded uppercase">UFC MAIN EVENT</span>
+            <h2 class="text-3xl sm:text-5xl font-sport font-bold italic text-white mt-2 drop-shadow-lg">IT'S TIME!</h2>
+        </div>
+
+        <div class="w-full max-w-4xl grid grid-cols-1 sm:grid-cols-3 items-center gap-4 my-auto">
+            <div class="glass-panel p-4 rounded-2xl text-center border-t-4 border-red-600">
+                <div class="text-xs text-red-400 font-sport font-bold uppercase" id="fo-p1-nick">"EL MATADOR"</div>
+                <div class="text-2xl font-sport font-bold text-white" id="fo-p1-name">ILIA TOPURIA</div>
+                <div class="text-xs text-zinc-400 mt-1" id="fo-p1-lvl">LVL 1 • Challenger</div>
+            </div>
+            <div class="text-center font-sport font-bold text-4xl italic text-yellow-400 drop-shadow">VS</div>
+            <div class="glass-panel p-4 rounded-2xl text-center border-t-4 border-blue-600">
+                <div class="text-xs text-blue-400 font-sport font-bold uppercase" id="fo-p2-nick">"POATAN"</div>
+                <div class="text-2xl font-sport font-bold text-white" id="fo-p2-name">ALEX PEREIRA</div>
+                <div class="text-xs text-zinc-400 mt-1" id="fo-p2-lvl">LVL 1 • Champion</div>
+            </div>
+        </div>
+
+        <button id="skip-intro-btn" class="ufc-red px-8 py-3.5 rounded-xl font-sport font-bold text-lg tracking-wider text-white shadow-xl hover:brightness-110 transition cursor-pointer mb-4">
+            TOUCH GLOVES & FIGHT!
+        </button>
+    </div>
+
+    <!-- SCREEN 4: IN-FIGHT BROADCAST HUD & TOUCH/CLICK CONTROLS -->
+    <div id="fight-hud" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
+        <!-- Top Broadcast Health & Stamina Bars -->
+        <div class="max-w-5xl w-full mx-auto">
+            <div class="glass-panel rounded-2xl p-3 sm:p-4 shadow-2xl">
+                <div class="grid grid-cols-11 items-center gap-2 sm:gap-4">
+                    <!-- Player 1 (Left) -->
+                    <div class="col-span-5">
+                        <div class="flex justify-between items-baseline mb-1">
+                            <span id="hud-p1-name" class="font-sport font-bold text-sm sm:text-lg text-white truncate">TOPURIA</span>
+                            <span id="hud-p1-lvl" class="text-[10px] sm:text-xs font-bold text-yellow-400">LVL 1</span>
+                        </div>
+                        <!-- Health -->
+                        <div class="stat-bar-bg h-3 sm:h-4 w-full mb-1.5 border border-white/10">
+                            <div id="hud-p1-hp" class="bg-gradient-to-r from-red-600 to-red-400 h-full transition-all duration-150" style="width: 100%"></div>
+                        </div>
+                        <!-- Stamina & Special -->
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <div class="stat-bar-bg h-1.5">
+                                <div id="hud-p1-stam" class="bg-emerald-400 h-full transition-all duration-100" style="width: 100%"></div>
+                            </div>
+                            <div class="stat-bar-bg h-1.5">
+                                <div id="hud-p1-spec" class="ufc-gold h-full transition-all duration-150" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Center Round & Clock -->
+                    <div class="col-span-1 flex flex-col items-center justify-center text-center">
+                        <span class="text-[9px] sm:text-[10px] font-sport font-bold text-red-500 tracking-widest">UFC</span>
+                        <span id="hud-timer" class="font-sport font-bold text-base sm:text-2xl text-white leading-none my-0.5">3:00</span>
+                        <span id="hud-round" class="text-[9px] sm:text-[10px] text-zinc-400 font-bold">R1</span>
+                    </div>
+
+                    <!-- Opponent AI (Right) -->
+                    <div class="col-span-5 text-right">
+                        <div class="flex justify-between items-baseline mb-1">
+                            <span id="hud-p2-lvl" class="text-[10px] sm:text-xs font-bold text-blue-400">LVL 1</span>
+                            <span id="hud-p2-name" class="font-sport font-bold text-sm sm:text-lg text-white truncate">PEREIRA</span>
+                        </div>
+                        <!-- Health -->
+                        <div class="stat-bar-bg h-3 sm:h-4 w-full mb-1.5 border border-white/10 flex justify-end">
+                            <div id="hud-p2-hp" class="bg-gradient-to-l from-blue-600 to-cyan-400 h-full transition-all duration-150" style="width: 100%"></div>
+                        </div>
+                        <!-- Stamina -->
+                        <div class="stat-bar-bg h-1.5 w-full flex justify-end">
+                            <div id="hud-p2-stam" class="bg-emerald-400 h-full transition-all duration-100" style="width: 100%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Action Bar (Interactive Buttons for Mouse & Mobile Touch) -->
+        <div class="max-w-4xl w-full mx-auto pointer-events-auto flex flex-col sm:flex-row items-center justify-between gap-2 pb-1">
+            <!-- Movement D-Pad for Touch / Mouse -->
+            <div class="flex items-center gap-1.5">
+                <button id="btn-move-left" class="glass-panel w-11 h-11 sm:w-12 sm:h-12 rounded-xl font-bold text-lg active:bg-white/20 flex items-center justify-center cursor-pointer">◀</button>
+                <button id="btn-move-fwd" class="glass-panel w-11 h-11 sm:w-12 sm:h-12 rounded-xl font-bold text-lg active:bg-white/20 flex items-center justify-center cursor-pointer">▲</button>
+                <button id="btn-move-back" class="glass-panel w-11 h-11 sm:w-12 sm:h-12 rounded-xl font-bold text-lg active:bg-white/20 flex items-center justify-center cursor-pointer">▼</button>
+                <button id="btn-move-right" class="glass-panel w-11 h-11 sm:w-12 sm:h-12 rounded-xl font-bold text-lg active:bg-white/20 flex items-center justify-center cursor-pointer">▶</button>
+            </div>
+
+            <!-- Combat Moves -->
+            <div class="flex flex-wrap items-center justify-center gap-2">
+                <button id="act-jab" class="glass-panel hover:bg-white/10 border border-white/20 px-3.5 py-2.5 rounded-xl font-sport font-bold text-xs sm:text-sm text-white active:scale-95 transition cursor-pointer">
+                    🥊 1-2 COMBO <span class="text-[10px] text-zinc-400 block sm:inline">[J]</span>
+                </button>
+                <button id="act-kick" class="glass-panel hover:bg-white/10 border border-red-500/40 px-3.5 py-2.5 rounded-xl font-sport font-bold text-xs sm:text-sm text-red-300 active:scale-95 transition cursor-pointer">
+                    🦵 HEAD KICK <span class="text-[10px] text-zinc-400 block sm:inline">[K]</span>
+                </button>
+                <button id="act-takedown" class="glass-panel hover:bg-white/10 border border-blue-500/40 px-3.5 py-2.5 rounded-xl font-sport font-bold text-xs sm:text-sm text-blue-300 active:scale-95 transition cursor-pointer">
+                    🤼 TAKEDOWN <span class="text-[10px] text-zinc-400 block sm:inline">[U]</span>
+                </button>
+                <button id="act-special" class="ufc-gold text-black px-4 py-2.5 rounded-xl font-sport font-bold text-xs sm:text-sm active:scale-95 transition cursor-pointer">
+                    ⚡ SIGNATURE <span class="text-[10px] text-black/80 block sm:inline">[L]</span>
+                </button>
+                <button id="act-block" class="glass-panel hover:bg-white/10 border border-emerald-500/40 px-3.5 py-2.5 rounded-xl font-sport font-bold text-xs sm:text-sm text-emerald-300 active:scale-95 transition cursor-pointer">
+                    🛡️ GUARD <span class="text-[10px] text-zinc-400 block sm:inline">[SPACE]</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCREEN 5: POST-FIGHT VICTORY / DEFEAT MODAL -->
+    <div id="result-screen" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+        <div class="glass-panel max-w-md w-full rounded-2xl p-6 text-center border-t-4 border-yellow-500 shadow-2xl">
+            <div id="res-method" class="text-xs font-sport uppercase tracking-widest text-red-500 font-bold">KO / TKO • ROUND 1</div>
+            <h2 id="res-title" class="text-4xl font-sport font-bold italic text-white mt-1">VICTORY!</h2>
+            <p id="res-subtitle" class="text-sm text-zinc-300 mt-2">Ilia Topuria defeats Alex Pereira inside the Octagon!</p>
+
+            <div class="bg-black/50 rounded-xl p-4 my-5 border border-white/10 text-left space-y-2">
+                <div class="flex justify-between text-xs font-bold">
+                    <span class="text-zinc-400">XP EARNED</span>
+                    <span id="res-xp" class="text-yellow-400">+120 XP</span>
+                </div>
+                <div class="flex justify-between text-xs font-bold">
+                    <span class="text-zinc-400">STAT GROWTH</span>
+                    <span id="res-stats" class="text-emerald-400">+2 Striking, +1 Speed</span>
+                </div>
+                <div id="res-unlock-banner" class="hidden mt-2 pt-2 border-t border-white/10 text-center">
+                    <span class="text-[10px] uppercase tracking-wider text-yellow-400 font-bold block">🎉 NEW MOVE UNLOCKED!</span>
+                    <span id="res-unlock-name" class="text-sm font-sport font-bold text-white">LEFT HOOK OF DOOM</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <button id="res-gym-btn" class="glass-panel hover:bg-white/10 py-3 rounded-xl font-sport font-bold text-sm text-yellow-400 cursor-pointer">
+                    TRAINING CAMP
+                </button>
+                <button id="res-next-btn" class="ufc-red hover:brightness-110 py-3 rounded-xl font-sport font-bold text-sm text-white cursor-pointer">
+                    NEXT FIGHT
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. REAL-LIFE UFC FIGHTERS ROSTER & PROGRESSION DATA
+         * ============================================================================
+         */
+        const FIGHTERS_DB = [
+            {
+                id: 'topuria',
+                name: 'Ilia Topuria',
+                shortName: 'TOPURIA',
+                nickname: 'El Matador',
+                style: 'Boxer / Brawler',
+                record: '16-0-0',
+                shortsColor: 0xd20a0a,
+                trimColor: 0xeab308,
+                skinTone: 0xd9a077,
+                hairColor: 0x1c1917,
+                voicePitch: 0.95,
+                voiceRate: 1.05,
+                baseStats: { striking: 92, grappling: 82, speed: 90, stamina: 88 },
+                signatureName: 'El Matador Left Hook-Cross',
+                trashTalk: [
+                    "I am going to knock you out in the first round. Bring the pillow!",
+                    "Nobody in the UFC can handle my boxing pressure.",
+                    "Rose gold belt is mine, and nobody takes it from me!"
+                ],
+                moves: [
+                    { level: 1, name: 'Crisp 1-2 Boxing Combo', key: 'J', desc: 'Fast jab into power right cross.' },
+                    { level: 2, name: 'Calf Kick & Body Rip', key: 'K', desc: 'Chops lead leg and lowers opponent stamina.' },
+                    { level: 3, name: 'Greco-Roman Hip Toss', key: 'U', desc: 'Explosive slam for heavy mat damage.' },
+                    { level: 4, name: 'El Matador Hook-Cross Finisher', key: 'L', desc: 'Signature 3-punch knockout combination.' }
+                ]
+            },
+            {
+                id: 'makhachev',
+                name: 'Islam Makhachev',
+                shortName: 'MAKHACHEV',
+                nickname: 'The Dagestani Eagle',
+                style: 'Combat Sambo / Grappler',
+                record: '26-1-0',
+                shortsColor: 0x16a34a,
+                trimColor: 0xffffff,
+                skinTone: 0xd6a17c,
+                hairColor: 0x18181b,
+                voicePitch: 0.88,
+                voiceRate: 0.98,
+                baseStats: { striking: 84, grappling: 96, speed: 86, stamina: 94 },
+                signatureName: 'Dagestani Smesh Slam',
+                trashTalk: [
+                    "Send him two three years Dagestan and forget!",
+                    "Nobody can stop my wrestling. Zero chance, brother.",
+                    "Tonight I show championship Sambo level."
+                ],
+                moves: [
+                    { level: 1, name: 'Southpaw Left Straight', key: 'J', desc: 'Sharp counter left hand down the pipe.' },
+                    { level: 2, name: 'Switch Head Kick', key: 'K', desc: 'High left kick that catches opponents off guard.' },
+                    { level: 3, name: 'Chain-Wrestling Double Leg', key: 'U', desc: 'Relentless takedown into ground control.' },
+                    { level: 4, name: 'Dagestani Smesh & Sub Finisher', key: 'L', desc: 'Signature high-amplitude slam & kimura lock.' }
+                ]
+            },
+            {
+                id: 'pereira',
+                name: 'Alex Pereira',
+                shortName: 'PEREIRA',
+                nickname: 'Poatan',
+                style: 'GLORY Kickboxer',
+                record: '12-2-0',
+                shortsColor: 0x18181b,
+                trimColor: 0xeab308,
+                skinTone: 0xb87a56,
+                hairColor: 0x09090b,
+                voicePitch: 0.75,
+                voiceRate: 0.92,
+                baseStats: { striking: 96, grappling: 72, speed: 84, stamina: 87 },
+                signatureName: 'Left Hook of Doom',
+                trashTalk: [
+                    "Chama! One left hook and it is goodnight.",
+                    "You cannot stand and trade kickboxing with Poatan.",
+                    "Chama! No chama! Tonight you sleep."
+                ],
+                moves: [
+                    { level: 1, name: 'Piston Jab & Cross', key: 'J', desc: 'Long-range heavy punches with stone hands.' },
+                    { level: 2, name: 'No-Telegraph Calf & Head Kick', key: 'K', desc: 'Devastating kickboxing shin strike.' },
+                    { level: 3, name: 'Clinch Knee Trip', key: 'U', desc: 'Heavy Thai clinch knee and trip.' },
+                    { level: 4, name: 'Poatan Left Hook of Doom', key: 'L', desc: 'Signature nuclear left hook that sleeps anyone.' }
+                ]
+            },
+            {
+                id: 'jones',
+                name: 'Jon Jones',
+                shortName: 'JONES',
+                nickname: 'Bones',
+                style: 'MMA GOAT / All-Rounder',
+                record: '28-1-0',
+                shortsColor: 0xffffff,
+                trimColor: 0xd20a0a,
+                skinTone: 0x6b442a,
+                hairColor: 0x09090b,
+                voicePitch: 0.85,
+                voiceRate: 1.0,
+                baseStats: { striking: 90, grappling: 94, speed: 88, stamina: 92 },
+                signatureName: 'Spinning Hellbow & Oblique Kick',
+                trashTalk: [
+                    "I have been beating legends since I was twenty-three years old.",
+                    "Step inside my octagon and find out why I am undisputed.",
+                    "My fight IQ is on another stratosphere."
+                ],
+                moves: [
+                    { level: 1, name: 'Long-Reach Eye-Level Jab', key: 'J', desc: '84.5-inch reach control punches.' },
+                    { level: 2, name: 'Oblique Stomp & Head Kick', key: 'K', desc: 'Unorthodox knee stomp into high kick.' },
+                    { level: 3, name: 'Greco-Roman Lateral Drop', key: 'U', desc: 'Elite clinch takedown with ground elbows.' },
+                    { level: 4, name: 'Spinning Hellbow Finisher', key: 'L', desc: 'Signature spinning back elbow devastation.' }
+                ]
+            },
+            {
+                id: 'holloway',
+                name: 'Max Holloway',
+                shortName: 'HOLLOWAY',
+                nickname: 'Blessed',
+                style: 'Volume Boxer / BMF',
+                record: '26-8-0',
+                shortsColor: 0xef4444,
+                trimColor: 0x3b82f6,
+                skinTone: 0xc2855c,
+                hairColor: 0x18181b,
+                voicePitch: 1.02,
+                voiceRate: 1.12,
+                baseStats: { striking: 91, grappling: 78, speed: 95, stamina: 98 },
+                signatureName: 'Point-Down BMF Flurry',
+                trashTalk: [
+                    "The best is blessed, baby! Let's stand in the center and bang!",
+                    "Point to the canvas in the final ten seconds. Let's go!",
+                    "We're gonna find out Saturday night!"
+                ],
+                moves: [
+                    { level: 1, name: '4-Punch Blessed Swarm', key: 'J', desc: 'Blistering high-volume boxing flurry.' },
+                    { level: 2, name: 'Spinning Back Kick', key: 'K', desc: 'Flashy spinning body and head kick.' },
+                    { level: 3, name: 'Scramble Ankle Pick', key: 'U', desc: 'Quick takedown off a striking exchange.' },
+                    { level: 4, name: 'Point-Down BMF Center Flurry', key: 'L', desc: 'Signature point-to-the-ground overhand KO.' }
+                ]
+            }
+        ];
+
+        // Persistent Career Progress State
+        let careerState = {
+            selectedId: 'topuria',
+            fighters: {}
+        };
+
+        function loadCareerState() {
+            try {
+                const saved = localStorage.getItem('ufc_octagon_legacy_v1');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed && parsed.fighters) {
+                        careerState = parsed;
+                    }
+                }
+            } catch (e) {
+                console.warn('Could not load saved career:', e);
+            }
+
+            // Ensure all fighters exist in careerState
+            FIGHTERS_DB.forEach(f => {
+                if (!careerState.fighters[f.id]) {
+                    careerState.fighters[f.id] = {
+                        level: 1,
+                        xp: 0,
+                        wins: 0,
+                        losses: 0,
+                        bonusStats: { striking: 0, grappling: 0, speed: 0, stamina: 0 }
+                    };
+                }
+            });
+            saveCareerState();
+        }
+
+        function saveCareerState() {
+            try {
+                localStorage.setItem('ufc_octagon_legacy_v1', JSON.stringify(careerState));
+            } catch (e) {
+                console.warn('Save failed:', e);
+            }
+        }
+
+        function getFighterFullData(id) {
+            const base = FIGHTERS_DB.find(f => f.id === id) || FIGHTERS_DB[0];
+            const prog = careerState.fighters[base.id];
+            return {
+                ...base,
+                level: prog.level,
+                xp: prog.xp,
+                wins: prog.wins,
+                losses: prog.losses,
+                stats: {
+                    striking: Math.min(99, base.baseStats.striking + prog.bonusStats.striking),
+                    grappling: Math.min(99, base.baseStats.grappling + prog.bonusStats.grappling),
+                    speed: Math.min(99, base.baseStats.speed + prog.bonusStats.speed),
+                    stamina: Math.min(99, base.baseStats.stamina + prog.bonusStats.stamina)
+                }
+            };
+        }
+
+        /**
+         * ============================================================================
+         * 2. REAL VOICE COMMENTARY (WEB SPEECH API) & PROCEDURAL WEB AUDIO SFX
+         * ============================================================================
+         */
+        let audioEnabled = true;
+        let audioCtx = null;
+        let captionTimeout = null;
+
+        function initAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) audioCtx = new AudioContextClass();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // Procedural Impact, Bell & Crowd Roar SFX
+        function playSFX(type) {
+            if (!audioEnabled) return;
+            initAudioContext();
+            if (!audioCtx) return;
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'punch' || type === 'kick' || type === 'slam') {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type === 'slam' ? 'sawtooth' : 'triangle';
+                const startFreq = type === 'punch' ? 150 : (type === 'kick' ? 110 : 85);
+                osc.frequency.setValueAtTime(startFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(28, now + 0.16);
+
+                gain.gain.setValueAtTime(type === 'slam' ? 0.65 : 0.45, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.19);
+            } else if (type === 'block') {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(90, now + 0.08);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.09);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            } else if (type === 'bell') {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(840, now);
+                gain.gain.setValueAtTime(0.45, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 1.45);
+            } else if (type === 'crowd') {
+                // Filtered white noise burst simulating crowd roar
+                const bufferSize = audioCtx.sampleRate * 1.5;
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = 650;
+
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(0.01, now);
+                gain.gain.linearRampToValueAtTime(0.25, now + 0.3);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 1.5);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(audioCtx.destination);
+                noise.start(now);
+            }
+        }
+
+        // Real Voice Speech Synthesis with Broadcast Captions
+        function speakDialogue(speaker, text, options = {}) {
+            // Show broadcast subtitle caption
+            const capBox = document.getElementById('caption-box');
+            const capSpeaker = document.getElementById('caption-speaker');
+            const capText = document.getElementById('caption-text');
+
+            capSpeaker.textContent = speaker;
+            capText.textContent = `"${text}"`;
+            capBox.classList.remove('opacity-0');
+
+            clearTimeout(captionTimeout);
+            captionTimeout = setTimeout(() => {
+                capBox.classList.add('opacity-0');
+            }, options.duration || 3800);
+
+            if (!audioEnabled || !('speechSynthesis' in window)) return;
+
+            try {
+                if (options.interrupt) {
+                    window.speechSynthesis.cancel();
+                }
+                const utter = new SpeechSynthesisUtterance(text);
+                const voices = window.speechSynthesis.getVoices();
+                // Prefer English male/broadcast voices if available
+                const preferred = voices.find(v => v.lang.startsWith('en') && (v.name.includes('Male') || v.name.includes('Daniel') || v.name.includes('Google US English') || v.name.includes('David'))) || voices.find(v => v.lang.startsWith('en'));
+                if (preferred) utter.voice = preferred;
+
+                utter.pitch = options.pitch || 1.0;
+                utter.rate = options.rate || 1.05;
+                utter.volume = 1.0;
+                window.speechSynthesis.speak(utter);
+            } catch (e) {
+                console.warn('Speech synthesis error:', e);
+            }
+        }
+
+        // Pre-load voices in Chrome/Edge
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+        }
+
+        /**
+         * ============================================================================
+         * 3. THREE.JS 3D OCTAGON ARENA & ARTICULATED HUMANOID FIGHTERS
+         * ============================================================================
+         */
+        let scene, camera, renderer;
+        let fighter1Mesh, fighter2Mesh;
+        let impactParticles = [];
+        let cameraShake = 0;
+
+        function initThreeScene() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x07080c);
+            scene.fog = new THREE.FogExp2(0x07080c, 0.032);
+
+            camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 4.2, 8.5);
+            camera.lookAt(0, 1.4, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // Arena Lighting (Dramatic UFC Overhead Jumbotron Spotlights)
+            const ambient = new THREE.AmbientLight(0xffffff, 0.45);
+            scene.add(ambient);
+
+            const mainSpot = new THREE.SpotLight(0xffffff, 1.8);
+            mainSpot.position.set(0, 14, 2);
+            mainSpot.angle = Math.PI / 3;
+            mainSpot.penumbra = 0.4;
+            mainSpot.castShadow = true;
+            mainSpot.shadow.mapSize.width = 1024;
+            mainSpot.shadow.mapSize.height = 1024;
+            scene.add(mainSpot);
+
+            const redRim = new THREE.PointLight(0xd20a0a, 1.4, 18);
+            redRim.position.set(-7, 4, -5);
+            scene.add(redRim);
+
+            const blueRim = new THREE.PointLight(0x2563eb, 1.4, 18);
+            blueRim.position.set(7, 4, 5);
+            scene.add(blueRim);
+
+            buildOctagonArena();
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        function buildOctagonArena() {
+            const octagonGroup = new THREE.Group();
+
+            // Octagon Canvas Mat (8-sided cylinder)
+            const matGeo = new THREE.CylinderGeometry(6.2, 6.2, 0.4, 8);
+            const matMaterial = new THREE.MeshStandardMaterial({
+                color: 0x27272a,
+                roughness: 0.85,
+                metalness: 0.05
+            });
+            const matMesh = new THREE.Mesh(matGeo, matMaterial);
+            matMesh.position.y = -0.2;
+            matMesh.receiveShadow = true;
+            octagonGroup.add(matMesh);
+
+            // Center UFC Logo Octagon Ring Marking
+            const centerRingGeo = new THREE.RingGeometry(1.6, 1.85, 8);
+            const centerRingMat = new THREE.MeshBasicMaterial({ color: 0xd20a0a, side: THREE.DoubleSide });
+            const centerRing = new THREE.Mesh(centerRingGeo, centerRingMat);
+            centerRing.rotation.x = -Math.PI / 2;
+            centerRing.position.y = 0.01;
+            octagonGroup.add(centerRing);
+
+            // Outer Warning Track Line
+            const outerRingGeo = new THREE.RingGeometry(5.2, 5.35, 8);
+            const outerRingMat = new THREE.MeshBasicMaterial({ color: 0x52525b, side: THREE.DoubleSide });
+            const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
+            outerRing.rotation.x = -Math.PI / 2;
+            outerRing.position.y = 0.01;
+            octagonGroup.add(outerRing);
+
+            // 8 Corner Posts + Top & Bottom Pads + Cage Fence Panels
+            const radius = 6.05;
+            const postGeo = new THREE.CylinderGeometry(0.14, 0.14, 2.3, 12);
+            const fenceMat = new THREE.MeshStandardMaterial({
+                color: 0x18181b,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.45
+            });
+
+            for (let i = 0; i < 8; i++) {
+                const angle = (i * Math.PI) / 4 + Math.PI / 8;
+                const nextAngle = ((i + 1) * Math.PI) / 4 + Math.PI / 8;
+
+                const x = Math.cos(angle) * radius;
+                const z = Math.sin(angle) * radius;
+
+                // Corner Post (Red corner on 0, Blue corner on 4)
+                const postColor = i === 0 ? 0xd20a0a : (i === 4 ? 0x2563eb : 0x18181b);
+                const postMat = new THREE.MeshStandardMaterial({ color: postColor, roughness: 0.4 });
+                const post = new THREE.Mesh(postGeo, postMat);
+                post.position.set(x, 1.15, z);
+                post.castShadow = true;
+                octagonGroup.add(post);
+
+                // Cage Wall Segment between posts
+                const nx = Math.cos(nextAngle) * radius;
+                const nz = Math.sin(nextAngle) * radius;
+                const midX = (x + nx) / 2;
+                const midZ = (z + nz) / 2;
+                const segLen = Math.hypot(nx - x, nz - z);
+
+                const wallGeo = new THREE.PlaneGeometry(segLen, 2.0, 12, 8);
+                const wall = new THREE.Mesh(wallGeo, fenceMat);
+                wall.position.set(midX, 1.05, midZ);
+                wall.lookAt(0, 1.05, 0);
+                octagonGroup.add(wall);
+
+                // Top Padded Rail
+                const railGeo = new THREE.BoxGeometry(segLen, 0.16, 0.18);
+                const railMat = new THREE.MeshStandardMaterial({ color: 0x111113, roughness: 0.5 });
+                const rail = new THREE.Mesh(railGeo, railMat);
+                rail.position.set(midX, 2.1, midZ);
+                rail.lookAt(0, 2.1, 0);
+                octagonGroup.add(rail);
+            }
+
+            // Overhead Jumbotron Truss
+            const jumboGeo = new THREE.CylinderGeometry(2.6, 2.2, 1.1, 8);
+            const jumboMat = new THREE.MeshStandardMaterial({ color: 0x111827, emissive: 0x991b1b, emissiveIntensity: 0.35 });
+            const jumbo = new THREE.Mesh(jumboGeo, jumboMat);
+            jumbo.position.set(0, 6.8, 0);
+            octagonGroup.add(jumbo);
+
+            scene.add(octagonGroup);
+        }
+
+        // Create Articulated 3D Humanoid Fighter Rig
+        function createFighterRig(fighterData, isPlayer) {
+            const root = new THREE.Group();
+
+            const skinMat = new THREE.MeshStandardMaterial({ color: fighterData.skinTone, roughness: 0.55 });
+            const shortsMat = new THREE.MeshStandardMaterial({ color: fighterData.shortsColor, roughness: 0.6 });
+            const gloveMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.35 });
+            const tapeMat = new THREE.MeshStandardMaterial({ color: isPlayer ? 0xd20a0a : 0x2563eb });
+            const hairMat = new THREE.MeshStandardMaterial({ color: fighterData.hairColor, roughness: 0.8 });
+
+            // Pelvis / Shorts
+            const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.34, 0.32), shortsMat);
+            pelvis.position.y = 1.05;
+            pelvis.castShadow = true;
+            root.add(pelvis);
+
+            // Torso (Chest + Abs)
+            const torsoGroup = new THREE.Group();
+            torsoGroup.position.set(0, 1.22, 0);
+            const chest = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.68, 0.34), skinMat);
+            chest.position.y = 0.34;
+            chest.castShadow = true;
+            torsoGroup.add(chest);
+            root.add(torsoGroup);
+
+            // Head + Hair
+            const headGroup = new THREE.Group();
+            headGroup.position.set(0, 0.78, 0);
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 16), skinMat);
+            head.castShadow = true;
+            headGroup.add(head);
+
+            const hair = new THREE.Mesh(new THREE.SphereGeometry(0.215, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), hairMat);
+            hair.position.y = 0.03;
+            headGroup.add(hair);
+            torsoGroup.add(headGroup);
+
+            // Left & Right Arms + 4oz UFC Gloves
+            function makeArm(side) {
+                const armPivot = new THREE.Group();
+                armPivot.position.set(side * 0.38, 0.62, 0);
+
+                const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.36, 10), skinMat);
+                upperArm.position.y = -0.16;
+                upperArm.castShadow = true;
+                armPivot.add(upperArm);
+
+                const forearmGroup = new THREE.Group();
+                forearmGroup.position.set(0, -0.34, 0);
+                const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.34, 10), skinMat);
+                forearm.position.y = -0.15;
+                forearmGroup.add(forearm);
+
+                const glove = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.18), gloveMat);
+                glove.position.set(0, -0.34, 0.03);
+                glove.castShadow = true;
+                forearmGroup.add(glove);
+
+                const tape = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.05, 0.185), tapeMat);
+                tape.position.set(0, -0.25, 0.03);
+                forearmGroup.add(tape);
+
+                armPivot.add(forearmGroup);
+                torsoGroup.add(armPivot);
+                return { armPivot, forearmGroup };
+            }
+
+            const leftArm = makeArm(-1);
+            const rightArm = makeArm(1);
+
+            // Left & Right Legs
+            function makeLeg(side) {
+                const legPivot = new THREE.Group();
+                legPivot.position.set(side * 0.16, 0.95, 0);
+
+                const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.48, 10), shortsMat);
+                thigh.position.y = -0.22;
+                thigh.castShadow = true;
+                legPivot.add(thigh);
+
+                const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.065, 0.48, 10), skinMat);
+                shin.position.y = -0.68;
+                shin.castShadow = true;
+                legPivot.add(shin);
+
+                const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.24), skinMat);
+                foot.position.set(0, -0.92, 0.06);
+                legPivot.add(foot);
+
+                root.add(legPivot);
+                return legPivot;
+            }
+
+            const leftLeg = makeLeg(-1);
+            const rightLeg = makeLeg(1);
+
+            root.userData = {
+                pelvis,
+                torsoGroup,
+                headGroup,
+                leftArm,
+                rightArm,
+                leftLeg,
+                rightLeg,
+                animState: 'idle',
+                animTimer: 0
+            };
+
+            return root;
+        }
+
+        function spawnImpactSparks(pos, color = 0xfacc15, count = 14) {
+            for (let i = 0; i < count; i++) {
+                const spark = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.05, 6, 6),
+                    new THREE.MeshBasicMaterial({ color })
+                );
+                spark.position.copy(pos);
+                spark.userData = {
+                    vel: new THREE.Vector3(
+                        (Math.random() - 0.5) * 6,
+                        Math.random() * 4 + 1,
+                        (Math.random() - 0.5) * 6
+                    ),
+                    life: 0.45
+                };
+                scene.add(spark);
+                impactParticles.push(spark);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 4. FIGHT ENGINE, COMBAT AI & 3RD-PERSON CAMERA CONTROLLER
+         * ============================================================================
+         */
+        let gameMode = 'menu'; // 'menu', 'gym', 'faceoff', 'fight', 'result'
+        let fightState = {
+            p1: null,
+            p2: null,
+            roundTime: 180,
+            round: 1,
+            keys: {},
+            touchMove: { x: 0, z: 0 },
+            aiCooldown: 0,
+            lastCommentaryTime: 0
+        };
+
+        function setupFightersInOctagon(p1Data, p2Data) {
+            if (fighter1Mesh) scene.remove(fighter1Mesh);
+            if (fighter2Mesh) scene.remove(fighter2Mesh);
+
+            fighter1Mesh = createFighterRig(p1Data, true);
+            fighter2Mesh = createFighterRig(p2Data, false);
+
+            fighter1Mesh.position.set(0, 0, 2.2);
+            fighter2Mesh.position.set(0, 0, -2.2);
+
+            scene.add(fighter1Mesh);
+            scene.add(fighter2Mesh);
+
+            const p1MaxHp = 100 + p1Data.level * 12;
+            const p2MaxHp = 100 + p2Data.level * 12;
+
+            fightState.p1 = {
+                data: p1Data,
+                mesh: fighter1Mesh,
+                hp: p1MaxHp,
+                maxHp: p1MaxHp,
+                stamina: 100,
+                special: 30,
+                isBlocking: false,
+                actionCooldown: 0,
+                knockedDown: false
+            };
+
+            fightState.p2 = {
+                data: p2Data,
+                mesh: fighter2Mesh,
+                hp: p2MaxHp,
+                maxHp: p2MaxHp,
+                stamina: 100,
+                special: 0,
+                isBlocking: false,
+                actionCooldown: 0,
+                knockedDown: false
+            };
+        }
+
+        function triggerAttack(attacker, defender, moveType) {
+            if (gameMode !== 'fight') return;
+            if (attacker.actionCooldown > 0 || attacker.knockedDown) return;
+
+            const isP1 = attacker === fightState.p1;
+            const stamCost = moveType === 'jab' ? 10 : (moveType === 'kick' ? 18 : (moveType === 'takedown' ? 22 : 15));
+
+            if (moveType === 'special' && isP1 && attacker.special < 100) {
+                if (isP1) speakDialogue('CORNER ADVICE', 'Build your special meter by landing strikes first!', { duration: 2200 });
+                return;
+            }
+            if (moveType !== 'special' && attacker.stamina < stamCost) return;
+
+            // Check move unlock level for player
+            if (isP1) {
+                const reqLvl = moveType === 'jab' ? 1 : (moveType === 'kick' ? 2 : (moveType === 'takedown' ? 3 : 4));
+                if (attacker.data.level < reqLvl) {
+                    speakDialogue('LOCKED MOVE', `Reach Level ${reqLvl} in Training Camp or fights to unlock this move!`, { duration: 2500 });
+                    return;
+                }
+            }
+
+            if (moveType === 'special') {
+                attacker.special = 0;
+            } else {
+                attacker.stamina = Math.max(0, attacker.stamina - stamCost);
+            }
+
+            attacker.isBlocking = false;
+            attacker.actionCooldown = moveType === 'jab' ? 0.38 : (moveType === 'kick' ? 0.55 : 0.72);
+            attacker.mesh.userData.animState = moveType;
+            attacker.mesh.userData.animTimer = attacker.actionCooldown;
+
+            const dist = attacker.mesh.position.distanceTo(defender.mesh.position);
+            const reach = moveType === 'kick' ? 2.15 : (moveType === 'takedown' ? 2.0 : 1.85);
+
+            if (dist <= reach) {
+                // Calculate Damage scaled by stats
+                const atkStat = moveType === 'takedown' ? attacker.data.stats.grappling : attacker.data.stats.striking;
+                let baseDmg = moveType === 'jab' ? 9 : (moveType === 'kick' ? 16 : (moveType === 'takedown' ? 19 : 34));
+                let totalDmg = baseDmg * (0.75 + (atkStat / 150));
+
+                if (defender.isBlocking && moveType !== 'takedown' && moveType !== 'special') {
+                    totalDmg *= 0.25;
+                    playSFX('block');
+                    spawnImpactSparks(defender.mesh.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0x38bdf8, 8);
+                } else {
+                    playSFX(moveType === 'jab' ? 'punch' : (moveType === 'kick' ? 'kick' : 'slam'));
+                    const hitPos = defender.mesh.position.clone().add(new THREE.Vector3(0, 1.5, 0));
+                    spawnImpactSparks(hitPos, moveType === 'special' ? 0xef4444 : 0xfacc15, moveType === 'special' ? 28 : 14);
+
+                    // Pushback & Hit Reaction
+                    const pushDir = defender.mesh.position.clone().sub(attacker.mesh.position).normalize();
+                    defender.mesh.position.addScaledVector(pushDir, moveType === 'special' ? 0.85 : 0.35);
+                    clampToOctagon(defender.mesh.position);
+
+                    defender.mesh.userData.animState = 'hit';
+                    defender.mesh.userData.animTimer = 0.28;
+                    cameraShake = moveType === 'special' ? 0.45 : (moveType === 'kick' ? 0.22 : 0.12);
+
+                    if (isP1 && moveType !== 'special') {
+                        attacker.special = Math.min(100, attacker.special + (moveType === 'jab' ? 16 : 26));
+                    }
+
+                    // Dynamic Live Voice Commentary
+                    const now = performance.now();
+                    if (moveType === 'special') {
+                        playSFX('crowd');
+                        speakDialogue('JON ANIK • PLAY-BY-PLAY', `OH!! ${attacker.data.name.toUpperCase()} LANDS THE ${attacker.data.signatureName.toUpperCase()}!!`, { interrupt: true, rate: 1.15 });
+                        fightState.lastCommentaryTime = now;
+                    } else if (now - fightState.lastCommentaryTime > 4800 && totalDmg > 13) {
+                        const lines = [
+                            `Huge shot landed by ${attacker.data.shortName}!`,
+                            `Oh! He tagged him clean right on the chin!`,
+                            `What pace inside the Octagon tonight!`,
+                            `${attacker.data.shortName} is finding his range now!`
+                        ];
+                        speakDialogue('JOE ROGAN • COLOR COMMENTARY', lines[Math.floor(Math.random() * lines.length)], { rate: 1.1 });
+                        fightState.lastCommentaryTime = now;
+                    }
+                }
+
+                defender.hp = Math.max(0, defender.hp - totalDmg);
+                updateFightHUD();
+
+                if (defender.hp <= 0) {
+                    endFight(attacker === fightState.p1);
+                }
+            }
+        }
+
+        function clampToOctagon(pos) {
+            const maxR = 5.1;
+            const r = Math.hypot(pos.x, pos.z);
+            if (r > maxR) {
+                pos.x = (pos.x / r) * maxR;
+                pos.z = (pos.z / r) * maxR;
+            }
+        }
+
+        function updateFighterAnimation(fighter, dt) {
+            const u = fighter.mesh.userData;
+            const t = performance.now() * 0.006;
+
+            // Smooth reset
+            u.torsoGroup.rotation.set(0, 0, 0);
+            u.leftLeg.rotation.set(0, 0, 0);
+            u.rightLeg.rotation.set(0, 0, 0);
+
+            if (fighter.knockedDown) {
+                fighter.mesh.rotation.x = THREE.MathUtils.lerp(fighter.mesh.rotation.x, -Math.PI / 2, dt * 8);
+                fighter.mesh.position.y = THREE.MathUtils.lerp(fighter.mesh.position.y, 0.25, dt * 8);
+                return;
+            }
+
+            if (u.animTimer > 0) {
+                u.animTimer -= dt;
+                const progress = Math.sin((1 - Math.max(0, u.animTimer) / 0.5) * Math.PI);
+
+                if (u.animState === 'jab' || u.animState === 'special') {
+                    u.torsoGroup.rotation.y = progress * 0.65;
+                    u.rightArm.armPivot.rotation.x = -Math.PI * 0.55 * progress;
+                    u.rightArm.forearmGroup.rotation.x = -0.2;
+                    if (u.animState === 'special') {
+                        u.leftArm.armPivot.rotation.x = -Math.PI * 0.65 * progress;
+                    }
+                } else if (u.animState === 'kick') {
+                    u.rightLeg.rotation.x = -Math.PI * 0.65 * progress;
+                    u.torsoGroup.rotation.x = -0.25 * progress;
+                } else if (u.animState === 'takedown') {
+                    u.torsoGroup.rotation.x = 0.75 * progress;
+                    u.leftArm.armPivot.rotation.x = -1.2 * progress;
+                    u.rightArm.armPivot.rotation.x = -1.2 * progress;
+                } else if (u.animState === 'hit') {
+                    u.torsoGroup.rotation.x = -0.45 * progress;
+                }
+            } else {
+                u.animState = 'idle';
+                // Guard vs Fighting Stance
+                if (fighter.isBlocking) {
+                    u.leftArm.armPivot.rotation.x = -1.25;
+                    u.leftArm.forearmGroup.rotation.x = -1.3;
+                    u.rightArm.armPivot.rotation.x = -1.25;
+                    u.rightArm.forearmGroup.rotation.x = -1.3;
+                } else {
+                    const bounce = Math.sin(t) * 0.05;
+                    u.leftArm.armPivot.rotation.x = -0.85 + bounce;
+                    u.leftArm.forearmGroup.rotation.x = -1.1;
+                    u.rightArm.armPivot.rotation.x = -0.95 - bounce;
+                    u.rightArm.forearmGroup.rotation.x = -1.15;
+                }
+            }
+        }
+
+        function updateFightLogic(dt) {
+            if (gameMode !== 'fight') return;
+
+            const p1 = fightState.p1;
+            const p2 = fightState.p2;
+
+            // Round Clock
+            fightState.roundTime -= dt;
+            if (fightState.roundTime <= 0) {
+                fightState.roundTime = 0;
+                endFight(p1.hp >= p2.hp, true);
+                return;
+            }
+            const mins = Math.floor(fightState.roundTime / 60);
+            const secs = Math.floor(fightState.roundTime % 60).toString().padStart(2, '0');
+            document.getElementById('hud-timer').textContent = `${mins}:${secs}`;
+
+            // Cooldowns & Stamina Regen
+            p1.actionCooldown = Math.max(0, p1.actionCooldown - dt);
+            p2.actionCooldown = Math.max(0, p2.actionCooldown - dt);
+            p1.stamina = Math.min(100, p1.stamina + dt * (10 + p1.data.stats.stamina * 0.08));
+            p2.stamina = Math.min(100, p2.stamina + dt * (10 + p2.data.stats.stamina * 0.08));
+
+            // Player 1 Movement (Relative to Octagon)
+            const p1Speed = 3.2 + (p1.data.stats.speed * 0.025);
+            let moveX = fightState.touchMove.x;
+            let moveZ = fightState.touchMove.z;
+
+            if (fightState.keys['KeyW'] || fightState.keys['ArrowUp']) moveZ -= 1;
+            if (fightState.keys['KeyS'] || fightState.keys['ArrowDown']) moveZ += 1;
+            if (fightState.keys['KeyA'] || fightState.keys['ArrowLeft']) moveX -= 1;
+            if (fightState.keys['KeyD'] || fightState.keys['ArrowRight']) moveX += 1;
+
+            p1.isBlocking = Boolean(fightState.keys['Space'] || fightState.keys['ShiftLeft']);
+
+            if (moveX !== 0 || moveZ !== 0) {
+                const len = Math.hypot(moveX, moveZ);
+                p1.mesh.position.x += (moveX / len) * p1Speed * dt;
+                p1.mesh.position.z += (moveZ / len) * p1Speed * dt;
+                clampToOctagon(p1.mesh.position);
+            }
+
+            // Always face each other
+            p1.mesh.lookAt(p2.mesh.position.x, 0, p2.mesh.position.z);
+            p2.mesh.lookAt(p1.mesh.position.x, 0, p1.mesh.position.z);
+
+            // Opponent AI Behavior
+            const dist = p1.mesh.position.distanceTo(p2.mesh.position);
+            const aiSpeed = 2.6 + (p2.data.stats.speed * 0.02);
+            const dirToP1 = p1.mesh.position.clone().sub(p2.mesh.position).normalize();
+
+            if (dist > 1.75) {
+                p2.mesh.position.addScaledVector(dirToP1, aiSpeed * dt);
+                clampToOctagon(p2.mesh.position);
+                p2.isBlocking = false;
+            } else {
+                fightState.aiCooldown -= dt;
+                if (fightState.aiCooldown <= 0) {
+                    const roll = Math.random();
+                    if (roll < 0.45) {
+                        triggerAttack(p2, p1, 'jab');
+                    } else if (roll < 0.72) {
+                        triggerAttack(p2, p1, 'kick');
+                    } else if (roll < 0.86) {
+                        triggerAttack(p2, p1, 'takedown');
+                    } else {
+                        p2.isBlocking = true;
+                    }
+                    fightState.aiCooldown = Math.max(0.55, 1.25 - p2.data.level * 0.08);
+                }
+            }
+
+            updateFightHUD();
+        }
+
+        function updateFightHUD() {
+            const p1 = fightState.p1;
+            const p2 = fightState.p2;
+            if (!p1 || !p2) return;
+
+            document.getElementById('hud-p1-hp').style.width = `${(p1.hp / p1.maxHp) * 100}%`;
+            document.getElementById('hud-p1-stam').style.width = `${p1.stamina}%`;
+            document.getElementById('hud-p1-spec').style.width = `${p1.special}%`;
+
+            const specBtn = document.getElementById('act-special');
+            if (p1.special >= 100) specBtn.classList.add('special-ready');
+            else specBtn.classList.remove('special-ready');
+
+            document.getElementById('hud-p2-hp').style.width = `${(p2.hp / p2.maxHp) * 100}%`;
+            document.getElementById('hud-p2-stam').style.width = `${p2.stamina}%`;
+        }
+
+        function endFight(playerWon, byDecision = false) {
+            gameMode = 'result';
+            playSFX('bell');
+            playSFX('crowd');
+
+            const p1 = fightState.p1;
+            const p2 = fightState.p2;
+
+            if (playerWon) p2.knockedDown = true;
+            else p1.knockedDown = true;
+
+            const prog = careerState.fighters[p1.data.id];
+            const prevLevel = prog.level;
+            const xpGain = playerWon ? 110 : 40;
+
+            if (playerWon) {
+                prog.wins++;
+                prog.bonusStats.striking = Math.min(20, prog.bonusStats.striking + 2);
+                prog.bonusStats.speed = Math.min(20, prog.bonusStats.speed + 1);
+            } else {
+                prog.losses++;
+                prog.bonusStats.stamina = Math.min(20, prog.bonusStats.stamina + 1);
+            }
+
+            prog.xp += xpGain;
+            while (prog.xp >= prog.level * 100) {
+                prog.xp -= prog.level * 100;
+                prog.level++;
+            }
+            saveCareerState();
+
+            const winnerName = playerWon ? p1.data.name : p2.data.name;
+            const methodStr = byDecision ? 'UNANIMOUS DECISION' : 'KO / TKO • ROUND 1';
+
+            speakDialogue(
+                'BRUCE BUFFER • OCTAGON ANNOUNCER',
+                `Ladies and gentlemen, the winner by ${byDecision ? 'unanimous decision' : 'knockout'}... ${winnerName}!`,
+                { interrupt: true, pitch: 0.9, rate: 1.0 }
+            );
+
+            document.getElementById('fight-hud').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            document.getElementById('res-method').textContent = methodStr;
+            document.getElementById('res-title').textContent = playerWon ? 'VICTORY!' : 'DEFEAT';
+            document.getElementById('res-title').className = `text-4xl font-sport font-bold italic mt-1 ${playerWon ? 'text-yellow-400' : 'text-red-500'}`;
+            document.getElementById('res-subtitle').textContent = `${winnerName} wins the Octagon battle!`;
+            document.getElementById('res-xp').textContent = `+${xpGain} XP (Now Level ${prog.level})`;
+            document.getElementById('res-stats').textContent = playerWon ? '+2 Striking, +1 Speed' : '+1 Stamina';
+
+            const unlockBanner = document.getElementById('res-unlock-banner');
+            if (prog.level > prevLevel && prog.level <= 4) {
+                const unlockedMove = p1.data.moves.find(m => m.level === prog.level);
+                if (unlockedMove) {
+                    unlockBanner.classList.remove('hidden');
+                    document.getElementById('res-unlock-name').textContent = unlockedMove.name.toUpperCase();
+                }
+            } else {
+                unlockBanner.classList.add('hidden');
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 5. MAIN 3D RENDER LOOP (DYNAMIC 3RD-PERSON OVER-THE-SHOULDER CAMERA)
+         * ============================================================================
+         */
+        let lastFrameTime = performance.now();
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+            lastFrameTime = now;
+
+            if (gameMode === 'fight') {
+                updateFightLogic(dt);
+            }
+
+            if (fighter1Mesh && fightState.p1) updateFighterAnimation(fightState.p1, dt);
+            if (fighter2Mesh && fightState.p2) updateFighterAnimation(fightState.p2, dt);
+
+            // Update Impact Spark Particles
+            for (let i = impactParticles.length - 1; i >= 0; i--) {
+                const p = impactParticles[i];
+                p.userData.life -= dt;
+                p.position.addScaledVector(p.userData.vel, dt);
+                p.userData.vel.y -= 9.8 * dt;
+                if (p.userData.life <= 0) {
+                    scene.remove(p);
+                    impactParticles.splice(i, 1);
+                }
+            }
+
+            // Dynamic 3rd-Person Camera Positioning
+            if ((gameMode === 'fight' || gameMode === 'result') && fighter1Mesh && fighter2Mesh) {
+                // Over-the-shoulder / tactical 3rd-person view behind Player 1 looking toward Opponent
+                const p1Pos = fighter1Mesh.position;
+                const p2Pos = fighter2Mesh.position;
+                const behindDir = p1Pos.clone().sub(p2Pos).normalize();
+                if (behindDir.lengthSq() < 0.01) behindDir.set(0, 0, 1);
+
+                // Offset slightly to the right shoulder for true 3rd-person clarity
+                const rightVec = new THREE.Vector3(-behindDir.z, 0, behindDir.x);
+                const desiredCamPos = p1Pos.clone()
+                    .addScaledVector(behindDir, 3.6)
+                    .addScaledVector(rightVec, 0.95);
+                desiredCamPos.y = 2.55;
+
+                camera.position.lerp(desiredCamPos, dt * 6);
+
+                const lookTarget = p1Pos.clone().lerp(p2Pos, 0.65);
+                lookTarget.y = 1.35;
+                camera.lookAt(lookTarget);
+            } else {
+                // Showcase Orbit Camera in Menu / Faceoff
+                const angle = now * 0.00045;
+                camera.position.set(Math.sin(angle) * 6.8, 3.2, Math.cos(angle) * 6.8);
+                camera.lookAt(0, 1.3, 0);
+            }
+
+            // Camera Impact Shake
+            if (cameraShake > 0) {
+                camera.position.x += (Math.random() - 0.5) * cameraShake;
+                camera.position.y += (Math.random() - 0.5) * cameraShake;
+                cameraShake = Math.max(0, cameraShake - dt * 1.8);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        /**
+         * ============================================================================
+         * 6. UI RENDERING, TRAINING CAMP MINI-GAME & FLOW CONTROLLERS
+         * ============================================================================
+         */
+        function renderHubUI() {
+            const selected = getFighterFullData(careerState.selectedId);
+
+            // Header XP & Level
+            const reqXp = selected.level * 100;
+            document.getElementById('hub-level').textContent = `LVL ${selected.level}`;
+            document.getElementById('hub-xp-text').textContent = `${selected.xp} / ${reqXp}`;
+            document.getElementById('hub-xp-bar').style.width = `${Math.min(100, (selected.xp / reqXp) * 100)}%`;
+
+            // Roster List
+            const rosterEl = document.getElementById('roster-list');
+            rosterEl.innerHTML = '';
+            FIGHTERS_DB.forEach(f => {
+                const fData = getFighterFullData(f.id);
+                const isSelected = f.id === careerState.selectedId;
+                const card = document.createElement('button');
+                card.className = `w-full text-left p-3 rounded-xl border transition flex items-center justify-between cursor-pointer ${
+                    isSelected
+                        ? 'bg-red-600/20 border-red-500 shadow-lg'
+                        : 'glass-panel border-white/10 hover:bg-white/10'
+                }`;
+                card.innerHTML = `
+                    <div>
+                        <div class="text-[10px] font-sport uppercase tracking-wider text-red-400 font-bold">"${f.nickname}"</div>
+                        <div class="font-sport font-bold text-base sm:text-lg text-white">${f.name}</div>
+                        <div class="text-[11px] text-zinc-400">${f.style}</div>
+                    </div>
+                    <div class="text-right">
+                        <span class="px-2 py-0.5 rounded bg-yellow-500/20 text-yellow-400 font-sport font-bold text-xs">LVL ${fData.level}</span>
+                        <div class="text-[10px] text-zinc-400 mt-1 font-mono">${fData.wins}W - ${fData.losses}L</div>
+                    </div>
+                `;
+                card.onclick = () => {
+                    careerState.selectedId = f.id;
+                    saveCareerState();
+                    renderHubUI();
+                    previewSelectedFighterInOctagon();
+                    const line = f.trashTalk[Math.floor(Math.random() * f.trashTalk.length)];
+                    speakDialogue(`${f.name.toUpperCase()}`, line, { interrupt: true, pitch: f.voicePitch, rate: f.voiceRate });
+                };
+                rosterEl.appendChild(card);
+            });
+
+            // Fighter Details
+            document.getElementById('sel-nickname').textContent = `"${selected.nickname.toUpperCase()}"`;
+            document.getElementById('sel-name').textContent = selected.name.toUpperCase();
+            document.getElementById('sel-style').textContent = selected.style;
+            document.getElementById('sel-record').textContent = `Career: ${selected.wins}W - ${selected.losses}L`;
+            document.getElementById('sel-sig-name').textContent = selected.signatureName;
+
+            document.getElementById('stat-striking').textContent = selected.stats.striking;
+            document.getElementById('bar-striking').style.width = `${selected.stats.striking}%`;
+            document.getElementById('stat-grappling').textContent = selected.stats.grappling;
+            document.getElementById('bar-grappling').style.width = `${selected.stats.grappling}%`;
+            document.getElementById('stat-speed').textContent = selected.stats.speed;
+            document.getElementById('bar-speed').style.width = `${selected.stats.speed}%`;
+            document.getElementById('stat-stamina').textContent = selected.stats.stamina;
+            document.getElementById('bar-stamina').style.width = `${selected.stats.stamina}%`;
+
+            // Move Unlocks
+            const movesGrid = document.getElementById('moves-grid');
+            movesGrid.innerHTML = '';
+            selected.moves.forEach(m => {
+                const unlocked = selected.level >= m.level;
+                const div = document.createElement('div');
+                div.className = `p-2.5 rounded-xl border ${
+                    unlocked ? 'bg-white/5 border-white/15' : 'bg-black/50 border-white/5 opacity-60'
+                }`;
+                div.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-sport font-bold ${unlocked ? 'text-white' : 'text-zinc-400'}">
+                            ${unlocked ? '✅' : '🔒'} ${m.name}
+                        </span>
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${unlocked ? 'bg-red-600 text-white' : 'bg-zinc-800 text-zinc-400'}">
+                            ${unlocked ? `KEY [${m.key}]` : `LVL ${m.level}`}
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-zinc-400 mt-1">${m.desc}</p>
+                `;
+                movesGrid.appendChild(div);
+            });
+        }
+
+        function previewSelectedFighterInOctagon() {
+            const p1 = getFighterFullData(careerState.selectedId);
+            const others = FIGHTERS_DB.filter(f => f.id !== p1.id);
+            const p2 = getFighterFullData(others[0].id);
+            setupFightersInOctagon(p1, p2);
+        }
+
+        // Training Camp Mini-Game State
+        let activeDrill = null;
+        let drillCursorPos = 0;
+        let drillDir = 1;
+        let drillInterval = null;
+
+        function openTrainingCamp() {
+            gameMode = 'gym';
+            document.getElementById('menu-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('gym-screen').classList.remove('hidden');
+            document.getElementById('home-btn').classList.remove('hidden');
+            updateGymHeader();
+            speakDialogue('COACH • PERFORMANCE INSTITUTE', 'Welcome to Training Camp! Select a drill and time your strike in the green zone.', { interrupt: true });
+        }
+
+        function updateGymHeader() {
+            const f = getFighterFullData(careerState.selectedId);
+            const reqXp = f.level * 100;
+            document.getElementById('gym-fighter-title').textContent = `${f.name.toUpperCase()} — LEVEL ${f.level}`;
+            document.getElementById('gym-xp-text').textContent = `${f.xp} / ${reqXp} XP`;
+            document.getElementById('gym-xp-bar').style.width = `${Math.min(100, (f.xp / reqXp) * 100)}%`;
+        }
+
+        function startDrill(type) {
+            activeDrill = type;
+            const titles = {
+                striking: 'HEAVY BAG POWER DRILL (+STRIKING)',
+                grappling: 'DAGESTANI WRESTLING DRILL (+GRAPPLING)',
+                cardio: 'OCTAGON FOOTWORK DRILL (+SPEED & STAMINA)'
+            };
+            document.getElementById('drill-title').textContent = titles[type];
+            document.getElementById('drill-strike-btn').disabled = false;
+            document.getElementById('drill-feedback').textContent = '';
+
+            clearInterval(drillInterval);
+            drillCursorPos = 0;
+            drillDir = 1;
+            drillInterval = setInterval(() => {
+                drillCursorPos += drillDir * 2.4;
+                if (drillCursorPos >= 98) { drillCursorPos = 98; drillDir = -1; }
+                if (drillCursorPos <= 0) { drillCursorPos = 0; drillDir = 1; }
+                document.getElementById('drill-cursor').style.left = `${drillCursorPos}%`;
+            }, 16);
+        }
+
+        function executeDrillStrike() {
+            if (!activeDrill) return;
+            const inSweetSpot = drillCursorPos >= 63 && drillCursorPos <= 86;
+            const prog = careerState.fighters[careerState.selectedId];
+            const base = FIGHTERS_DB.find(f => f.id === careerState.selectedId);
+
+            const xpGain = inSweetSpot ? 45 : 20;
+            const statGain = inSweetSpot ? 2 : 1;
+
+            if (activeDrill === 'striking') prog.bonusStats.striking = Math.min(20, prog.bonusStats.striking + statGain);
+            if (activeDrill === 'grappling') prog.bonusStats.grappling = Math.min(20, prog.bonusStats.grappling + statGain);
+            if (activeDrill === 'cardio') {
+                prog.bonusStats.speed = Math.min(20, prog.bonusStats.speed + statGain);
+                prog.bonusStats.stamina = Math.min(20, prog.bonusStats.stamina + statGain);
+            }
+
+            playSFX(inSweetSpot ? 'kick' : 'punch');
+
+            let leveledUp = false;
+            prog.xp += xpGain;
+            while (prog.xp >= prog.level * 100) {
+                prog.xp -= prog.level * 100;
+                prog.level++;
+                leveledUp = true;
+            }
+            saveCareerState();
+            updateGymHeader();
+
+            const fb = document.getElementById('drill-feedback');
+            if (leveledUp) {
+                const unlockedMove = base.moves.find(m => m.level === prog.level);
+                const unlockMsg = unlockedMove ? ` UNLOCKED: ${unlockedMove.name}!` : '';
+                fb.textContent = `🔥 LEVEL UP TO LVL ${prog.level}!${unlockMsg}`;
+                speakDialogue('COACH', `Level up! You reached level ${prog.level}!${unlockMsg}`, { interrupt: true });
+            } else if (inSweetSpot) {
+                fb.textContent = `💥 PERFECT HIT! +${statGain} Stat & +${xpGain} XP!`;
+            } else {
+                fb.textContent = `GOOD REP! +${statGain} Stat & +${xpGain} XP!`;
+            }
+        }
+
+        // Start Pre-Fight Faceoff & Transition to Live Octagon Fight
+        function initiateFightFlow() {
+            initAudioContext();
+            const p1 = getFighterFullData(careerState.selectedId);
+            const opponents = FIGHTERS_DB.filter(f => f.id !== p1.id);
+            const oppBase = opponents[Math.floor(Math.random() * opponents.length)];
+            const p2 = getFighterFullData(oppBase.id);
+            // Scale opponent level close to player
+            p2.level = Math.max(1, p1.level + (Math.random() > 0.6 ? 1 : 0));
+
+            setupFightersInOctagon(p1, p2);
+            gameMode = 'faceoff';
+
+            document.getElementById('menu-screen').classList.add('hidden');
+            document.getElementById('gym-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('faceoff-screen').classList.remove('hidden');
+            document.getElementById('home-btn').classList.remove('hidden');
+
+            document.getElementById('fo-p1-nick').textContent = `"${p1.nickname}"`;
+            document.getElementById('fo-p1-name').textContent = p1.name;
+            document.getElementById('fo-p1-lvl').textContent = `LVL ${p1.level} • ${p1.style}`;
+
+            document.getElementById('fo-p2-nick').textContent = `"${p2.nickname}"`;
+            document.getElementById('fo-p2-name').textContent = p2.name;
+            document.getElementById('fo-p2-lvl').textContent = `LVL ${p2.level} • ${p2.style}`;
+
+            const p1Line = p1.trashTalk[Math.floor(Math.random() * p1.trashTalk.length)];
+            const p2Line = p2.trashTalk[Math.floor(Math.random() * p2.trashTalk.length)];
+
+            speakDialogue(
+                'BRUCE BUFFER • OCTAGON ANNOUNCER',
+                `It's time! Five rounds in the UFC Octagon! Introducing ${p1.name}, fighting ${p2.name}!`,
+                { interrupt: true, pitch: 0.9, rate: 1.0 }
+            );
+            setTimeout(() => {
+                if (gameMode === 'faceoff') {
+                    speakDialogue(p1.name.toUpperCase(), p1Line, { pitch: p1.voicePitch, rate: p1.voiceRate });
+                }
+            }, 3400);
+            setTimeout(() => {
+                if (gameMode === 'faceoff') {
+                    speakDialogue(p2.name.toUpperCase(), p2Line, { pitch: p2.voicePitch, rate: p2.voiceRate });
+                }
+            }, 6400);
+        }
+
+        function startLiveOctagonRound() {
+            if (gameMode === 'fight') return;
+            gameMode = 'fight';
+            fightState.roundTime = 180;
+            fightState.aiCooldown = 0.8;
+
+            document.getElementById('faceoff-screen').classList.add('hidden');
+            document.getElementById('fight-hud').classList.remove('hidden');
+
+            document.getElementById('hud-p1-name').textContent = fightState.p1.data.shortName;
+            document.getElementById('hud-p1-lvl').textContent = `LVL ${fightState.p1.data.level}`;
+            document.getElementById('hud-p2-name').textContent = fightState.p2.data.shortName;
+            document.getElementById('hud-p2-lvl').textContent = `LVL ${fightState.p2.data.level}`;
+
+            updateFightHUD();
+            playSFX('bell');
+            speakDialogue('HERB DEAN • REFEREE', 'Are you ready? Are you ready? Let’s get it on!', { interrupt: true, pitch: 0.85, rate: 1.1 });
+        }
+
+        function returnToMainMenu() {
+            gameMode = 'menu';
+            clearInterval(drillInterval);
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+            document.getElementById('menu-screen').classList.remove('hidden');
+            document.getElementById('gym-screen').classList.add('hidden');
+            document.getElementById('faceoff-screen').classList.add('hidden');
+            document.getElementById('fight-hud').classList.add('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('home-btn').classList.add('hidden');
+
+            renderHubUI();
+            previewSelectedFighterInOctagon();
+        }
+
+        /**
+         * ============================================================================
+         * 7. EVENT LISTENERS (KEYBOARD, MOUSE & TOUCH)
+         * ============================================================================
+         */
+        window.addEventListener('keydown', (e) => {
+            fightState.keys[e.code] = true;
+
+            if (gameMode === 'fight') {
+                if (e.code === 'KeyJ' || e.code === 'Digit1') triggerAttack(fightState.p1, fightState.p2, 'jab');
+                if (e.code === 'KeyK' || e.code === 'Digit2') triggerAttack(fightState.p1, fightState.p2, 'kick');
+                if (e.code === 'KeyU' || e.code === 'Digit3') triggerAttack(fightState.p1, fightState.p2, 'takedown');
+                if (e.code === 'KeyL' || e.code === 'Digit4') triggerAttack(fightState.p1, fightState.p2, 'special');
+            } else if (gameMode === 'gym' && e.code === 'Space') {
+                e.preventDefault();
+                executeDrillStrike();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            fightState.keys[e.code] = false;
+        });
+
+        // On-Screen Combat & Movement Buttons
+        function bindHoldMove(btnId, dx, dz) {
+            const btn = document.getElementById(btnId);
+            const start = (e) => { e.preventDefault(); fightState.touchMove.x = dx; fightState.touchMove.z = dz; };
+            const end = (e) => { e.preventDefault(); fightState.touchMove.x = 0; fightState.touchMove.z = 0; };
+            btn.addEventListener('mousedown', start);
+            btn.addEventListener('touchstart', start, { passive: false });
+            btn.addEventListener('mouseup', end);
+            btn.addEventListener('mouseleave', end);
+            btn.addEventListener('touchend', end);
+        }
+
+        bindHoldMove('btn-move-left', -1, 0);
+        bindHoldMove('btn-move-right', 1, 0);
+        bindHoldMove('btn-move-fwd', 0, -1);
+        bindHoldMove('btn-move-back', 0, 1);
+
+        document.getElementById('act-jab').addEventListener('click', () => triggerAttack(fightState.p1, fightState.p2, 'jab'));
+        document.getElementById('act-kick').addEventListener('click', () => triggerAttack(fightState.p1, fightState.p2, 'kick'));
+        document.getElementById('act-takedown').addEventListener('click', () => triggerAttack(fightState.p1, fightState.p2, 'takedown'));
+        document.getElementById('act-special').addEventListener('click', () => triggerAttack(fightState.p1, fightState.p2, 'special'));
+
+        const blockBtn = document.getElementById('act-block');
+        blockBtn.addEventListener('mousedown', () => { fightState.keys['Space'] = true; });
+        blockBtn.addEventListener('touchstart', (e) => { e.preventDefault(); fightState.keys['Space'] = true; }, { passive: false });
+        blockBtn.addEventListener('mouseup', () => { fightState.keys['Space'] = false; });
+        blockBtn.addEventListener('touchend', () => { fightState.keys['Space'] = false; });
+
+        // Navigation & Menu Buttons
+        document.getElementById('voice-toggle-btn').addEventListener('click', () => {
+            audioEnabled = !audioEnabled;
+            document.getElementById('voice-icon').textContent = audioEnabled ? '🔊' : '🔇';
+            document.getElementById('voice-label').textContent = audioEnabled ? 'VOICE ON' : 'MUTED';
+            if (!audioEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+        });
+
+        document.getElementById('home-btn').addEventListener('click', returnToMainMenu);
+        document.getElementById('open-gym-btn').addEventListener('click', openTrainingCamp);
+        document.getElementById('close-gym-btn').addEventListener('click', returnToMainMenu);
+        document.getElementById('start-fight-btn').addEventListener('click', initiateFightFlow);
+        document.getElementById('skip-intro-btn').addEventListener('click', startLiveOctagonRound);
+        document.getElementById('res-gym-btn').addEventListener('click', openTrainingCamp);
+        document.getElementById('res-next-btn').addEventListener('click', initiateFightFlow);
+
+        document.querySelectorAll('.drill-select-btn').forEach(btn => {
+            btn.addEventListener('click', () => startDrill(btn.dataset.drill));
+        });
+        document.getElementById('drill-strike-btn').addEventListener('click', executeDrillStrike);
+
+        // Initialize App on Window Load
+        window.onload = function () {
+            loadCareerState();
+            initThreeScene();
+            renderHubUI();
+            previewSelectedFighterInOctagon();
+            animate(performance.now());
+        };
+    </script>
+</body>
+</html>
